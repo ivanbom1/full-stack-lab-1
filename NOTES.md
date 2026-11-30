@@ -133,16 +133,16 @@ Without `<Suspense>`, the server waits for both requests before sending anything
 
 See the Part H table above.
 
-## Lab 5, part 1
+# Lab 5, part 1 Q&A
 
-### 1. 400 or 404
+## 1. 400 or 404
 
 `abc` is not a valid id: `parseId` returns `null`, so the request itself is wrong and the handler answers 400 before reading any data. `99` is a valid id, so the request is correct, but no movie has this id: the handler reads the file, finds nothing and answers 404. The difference tells the client what to fix: a 400 means "change your request, it can never work", a 404 means "the request is fine, but this resource does not exist (maybe it will later)".
 
-### 2. Why TopMovies calls getVotes() directly
+## 2. Why TopMovies calls getVotes() directly
 
 `TopMovies` is a Server Component: it already runs on the server, in the same process as the Route Handlers. Calling `fetch("http://localhost:3000/api/votes")` would make the server send an HTTP request to itself: an extra network round trip, JSON serialization twice, and a hard-coded URL that breaks when the port or host changes. During `next build` there is even no server listening, so the fetch would fail. Calling `getVotes()` from `lib/` reads the data directly, with the real types. The Route Handlers are for clients that are not on the server, like the browser or curl.
 
-### 3. No NEXT_PUBLIC_ variable, no CORS, and the POST
+## 3. No NEXT_PUBLIC_ variable, no CORS, and the POST
 
 The API is now part of the same Next.js app, so `/movies-client` and `/api/movies` have the same origin (same scheme, host and port). The page can use a relative URL, `/api/movies`, so there is no API address to put in a `NEXT_PUBLIC_` variable, and the browser does not apply CORS to same-origin requests. `curl -i -X POST http://localhost:3000/api/movies` answers `405 Method Not Allowed` with an empty body: the route file only exports a `GET` function, so Next.js uses its built-in fallback for every method that is not exported: `new Response(null, { status: 405 })`. Only `GET`, plus the `HEAD` and `OPTIONS` that Next.js adds from it, are allowed.
