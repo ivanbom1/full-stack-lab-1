@@ -146,3 +146,21 @@ See the Part H table above.
 ## 3. No NEXT_PUBLIC_ variable, no CORS, and the POST
 
 The API is now part of the same Next.js app, so `/movies-client` and `/api/movies` have the same origin (same scheme, host and port). The page can use a relative URL, `/api/movies`, so there is no API address to put in a `NEXT_PUBLIC_` variable, and the browser does not apply CORS to same-origin requests. `curl -i -X POST http://localhost:3000/api/movies` answers `405 Method Not Allowed` with an empty body: the route file only exports a `GET` function, so Next.js uses its built-in fallback for every method that is not exported: `new Response(null, { status: 405 })`. Only `GET`, plus the `HEAD` and `OPTIONS` that Next.js adds from it, are allowed.
+
+# Lab 5, part 2 Q&A
+
+## 1. Why the API still validates the rating
+
+The form is only one client of the API: anyone can send a request to `/api/movies/2/reviews` without it, with curl, a script, or the DevTools console, and the JavaScript of the form runs in the browser, where the user can change it. The server cannot trust anything it receives, so it checks every body itself, and the checks in the form (if any) are only there for comfort. This command sends a rating of 7 without the form, and the API answers 422 with `"rating":"A whole number from 1 to 5"` in `fields`:
+
+```
+curl -i -X POST -H "Content-Type: application/json" -d '{"author":"Sam","rating":7,"text":"Great dream heist."}' http://localhost:3000/api/movies/2/reviews
+```
+
+## 2. revalidatePath and router.refresh()
+
+`/movies/2` is static (●): its HTML is generated at build time and served from the cache. Without `revalidatePath`, a new review is written to `data/reviews.json` and `GET /api/movies/2/reviews` returns it, but the page keeps serving the old HTML (`x-nextjs-cache: HIT`) until the next build. `revalidatePath("/movies/2")` marks the cached page as stale on the server, so the next request renders it again with the new review. `router.refresh()` runs in the browser: it asks the server for the current route again and updates the page without a full reload, keeping the state of the Client Components (the form, the scroll position). It does not clear the server cache: without `revalidatePath`, it would just receive the same old page.
+
+## 3. What changes with Prisma
+
+Of the existing files, only `lib/movies.ts` changes: the bodies of `getMovies`, `getMovie`, `getVotes`, `addVote` and the review functions call Prisma instead of `read` and `write`, but their names and types stay the same. The Route Handlers (`app/api/**`), the pages, the components, `lib/http.ts` and `lib/validate.ts` do not change, because they only call these functions and never touch the files. New files come with Prisma (the schema, its configuration, a seed), and `data/*.json` with `scripts/reset-data.mjs` are no longer needed.
