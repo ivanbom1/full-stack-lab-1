@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getMovie, getMovies, parseId } from "@/lib/movies";;
 import { ShortlistButton } from "@/components/shortlist-button";
+import { VoteButton } from "@/components/vote-button";
+
 
 
 // Only the ids returned by generateStaticParams exist: any other id is a 404
@@ -38,6 +40,7 @@ export default async function MoviePage({ params }: PageProps<"/movies/[id]">) {
         Rendered at {new Date().toISOString()}
       </p>
       <ShortlistButton movieTitle={movie.title} />
+      <VoteButton movieId={movie.id} />
       <Link href="/movies" className="mt-6 block w-fit underline">
         Back to all movies
       </Link>
