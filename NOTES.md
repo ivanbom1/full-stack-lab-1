@@ -164,3 +164,19 @@ curl -i -X POST -H "Content-Type: application/json" -d '{"author":"Sam","rating"
 ## 3. What changes with Prisma
 
 Of the existing files, only `lib/movies.ts` changes: the bodies of `getMovies`, `getMovie`, `getVotes`, `addVote` and the review functions call Prisma instead of `read` and `write`, but their names and types stay the same. The Route Handlers (`app/api/**`), the pages, the components, `lib/http.ts` and `lib/validate.ts` do not change, because they only call these functions and never touch the files. New files come with Prisma (the schema, its configuration, a seed), and `data/*.json` with `scripts/reset-data.mjs` are no longer needed.
+
+# Q&A Lab 6
+
+## 1. Why addVote does not read, add one, then write
+
+Read, add one, write is a race: when 20 requests arrive together, several of them read the same count (6), each adds one, and each writes 7, so votes are lost. On the JSON files it was worse, because two `writeFile` at the same time could leave a half-written file that the next `JSON.parse` could not read, hence some 500. `addVote` sends a single `upsert` with `count: { increment: 1 }`, which PostgreSQL runs as one `INSERT ... ON CONFLICT DO UPDATE SET count = count + 1`: the database locks the row for each increment, so 20 votes give exactly 20 more, and the foreign key refuses an unknown movie (P2003, then 404) without a separate read.
+
+## 2. From git clone to a filled database
+
+1. `npm install`: installs the packages, and its `postinstall` runs `prisma generate`, which creates `generated/prisma` (ignored by git).
+2. `cp .env.example .env`: `.env` is not in git, and Prisma and the app read `DATABASE_URL` from it.
+3. `docker compose up -d`: starts PostgreSQL from `compose.yaml`.
+4. `npm run db:migrate` (`prisma migrate dev`): applies the migrations of `prisma/migrations`, which create the tables.
+5. `npm run reset-data` (`prisma db seed`): fills the tables from `data/seed/`.
+
+Then `npm run build` and `npm start`. The order matters: the database must run before the migration, and the tables must exist before the seed.
